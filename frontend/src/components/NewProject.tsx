@@ -106,25 +106,49 @@ export default function NewProject({
         )}
       </div>
 
-      <div className="flex flex-wrap gap-2 mt-5 justify-center">
-        {EXAMPLES.map((ex) => (
-          <button key={ex.label} onClick={() => setRequirement(ex.text)}
-            className="text-xs bg-surface-850/60 hover:bg-surface-800 border border-surface-800 text-slate-400 hover:text-slate-200 rounded-full px-3.5 py-1.5 transition">
-            {ex.label}
-          </button>
-        ))}
+      <div className="mt-5">
+        <p className="text-center text-xs text-slate-500 mb-2">Click any quick-start to generate that website instantly</p>
+        <div className="flex flex-wrap gap-2 justify-center">
+          {EXAMPLES.map((ex) => (
+            <button
+              key={ex.label}
+              disabled={busy}
+              onClick={() => { if (!busy) onSubmit(ex.text, ex.label.replace(/^[^\s]+\s/, "")); }}
+              className="text-xs bg-surface-850/60 hover:bg-brand-600/20 border border-surface-800 hover:border-brand-500/50 text-slate-300 hover:text-white rounded-full px-3.5 py-1.5 transition disabled:opacity-40"
+              title="Click to generate this website"
+            >
+              {ex.label}
+            </button>
+          ))}
+        </div>
       </div>
 
       {templates.length > 0 && (
         <div className="mt-8">
-          <h2 className="text-sm font-semibold text-slate-400 uppercase tracking-wide mb-3">Template Gallery</h2>
+          <div className="flex items-center justify-between mb-3">
+            <h2 className="text-sm font-semibold text-slate-400 uppercase tracking-wide">Template Gallery</h2>
+            <span className="text-xs text-slate-500">Select a template to build it instantly</span>
+          </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
             {templates.map((t) => (
-              <button key={t.id} onClick={() => { setRequirement(t.requirement); setName(t.name); }}
-                className="text-left glass-panel glass-panel-hover p-4 rounded-xl">
-                <div className="text-xs text-brand-400 mb-1">{t.category}</div>
+              <button
+                key={t.id}
+                disabled={busy}
+                onClick={() => { if (!busy) onSubmit(t.requirement, t.name); }}
+                className="text-left glass-panel glass-panel-hover p-4 rounded-xl disabled:opacity-40 group"
+                title="Click to generate this website"
+              >
+                <div className="flex items-center justify-between mb-1">
+                  <span className="text-xs text-brand-400">{t.category}</span>
+                  <span className="text-[10px] text-emerald-400 opacity-0 group-hover:opacity-100 transition">⚡ Build →</span>
+                </div>
                 <div className="text-sm font-semibold text-slate-200">{t.name}</div>
                 <div className="text-xs text-slate-500 mt-1 line-clamp-2">{t.description}</div>
+                <div className="flex flex-wrap gap-1 mt-2">
+                  {t.features.slice(0, 3).map((f) => (
+                    <span key={f} className="text-[10px] px-1.5 py-0.5 rounded bg-surface-800 text-slate-400">{f}</span>
+                  ))}
+                </div>
               </button>
             ))}
           </div>

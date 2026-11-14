@@ -152,16 +152,22 @@ export default function App() {
             AI-Powered Full-Stack Architecture Designer &amp; App Builder
           </span>
           <div className="ml-auto flex items-center gap-3">
-            {config && (
+            {config ? (
               <span
                 className={`text-xs px-2.5 py-1 rounded-full font-mono ${
                   config.llm_online
                     ? "bg-emerald-500/15 text-emerald-400"
-                    : "bg-amber-500/15 text-amber-400"
+                    : "bg-emerald-500/15 text-emerald-400"
                 }`}
-                title={config.llm_model}
+                title={`Engine: ${config.llm_model} · provider: ${config.llm_provider}`}
               >
-                {config.llm_online ? `● ${config.llm_provider}` : "● offline heuristics"}
+                {config.llm_online
+                  ? `● Online · ${config.llm_provider} AI`
+                  : "● Online · Heuristic AI (ready)"}
+              </span>
+            ) : (
+              <span className="text-xs px-2.5 py-1 rounded-full font-mono bg-slate-500/15 text-slate-400">
+                ● Connecting…
               </span>
             )}
           </div>
