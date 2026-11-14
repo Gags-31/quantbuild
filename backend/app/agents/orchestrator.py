@@ -51,11 +51,6 @@ class ProjectManagerAgent(BaseAgent):
             BackendAgent(ctx).run()
             TestingAgent(ctx).run()            # generate + execute tests
             DebuggingAgent(ctx).run()          # validation + repair loop
-            # self-healing: if still not green, re-test and re-debug once more
-            if not (ctx.validation or {}).get("ok"):
-                self.think("Self-healing pass: re-running tests and debug loop")
-                TestingAgent(ctx).run()
-                DebuggingAgent(ctx).run()
             SecurityAgent(ctx).run()
             DocumentationAgent(ctx).run()
             DeploymentAgent(ctx).run()
@@ -127,10 +122,6 @@ class ProjectManagerAgent(BaseAgent):
         BackendAgent(ctx).run()
         TestingAgent(ctx).run()
         DebuggingAgent(ctx).run()
-        if not (ctx.validation or {}).get("ok"):
-            self.think("Self-healing pass: re-running tests and debug loop")
-            TestingAgent(ctx).run()
-            DebuggingAgent(ctx).run()
         SecurityAgent(ctx).run()
         DocumentationAgent(ctx).run()
         DeploymentAgent(ctx).run()

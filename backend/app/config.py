@@ -37,8 +37,8 @@ class Settings(BaseSettings):
     anthropic_api_key: str = os.getenv("ANTHROPIC_API_KEY", "")
     ollama_base_url: str = os.getenv("OLLAMA_BASE_URL", "http://localhost:11434")
 
-    # Debugging loop
-    max_debug_iterations: int = int(os.getenv("MAX_DEBUG_ITERATIONS", "3"))
+    # Debugging loop (1 = fast path, enough for deterministic generators; raise for harder cases)
+    max_debug_iterations: int = int(os.getenv("MAX_DEBUG_ITERATIONS", "1"))
 
     # Sandbox preview port range
     preview_port_start: int = int(os.getenv("PREVIEW_PORT_START", "9100"))

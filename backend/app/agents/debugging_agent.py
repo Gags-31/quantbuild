@@ -25,23 +25,34 @@ class DebuggingAgent(BaseAgent):
         history: list[dict[str, Any]] = []
         backend_dir = self.ctx.generated_dir / "backend"
 
+        prior = (self.ctx.tests or {}).get("result") or {}
+        prior_ok = bool((self.ctx.tests or {}).get("passed")) and bool(prior.get("ok"))
+
         for iteration in range(1, settings.max_debug_iterations + 1):
-            report, test_result = validation.full_pipeline(backend_dir)
+            # Fast path: tests already passed in TestingAgent — verify static/build once, reuse result.
+            if iteration == 1 and prior_ok:
+                report, test_result = validation.full_pipeline(
+                    backend_dir, run_pytest=False, cached_test_result=prior,
+                )
+            else:
+                report, test_result = validation.full_pipeline(backend_dir)
+
             history.append({"iteration": iteration, "report": report.to_dict(),
-                            "tests": {k: v for k, v in test_result.items() if k != "output"}})
+                            "tests": {k: v for k, v in (test_result or {}).items() if k != "output"}})
             self.think(f"Validation iteration {iteration}: "
-                       f"{'OK' if report.ok and test_result.get('ok') else 'errors found'}")
+                       f"{'OK' if report.ok and test_result.get('ok') else 'issues found'}")
 
             if report.ok and test_result.get("ok"):
-                self.ctx.validation = {"ok": True, "iterations": iteration,
-                                       "history": history}
-                if self.ctx.tests.get("result") is not None:
-                    self.ctx.tests["result"] = {**test_result,
-                                                "output": test_result.get("output", "")[-2000:]}
-                    self.ctx.tests["passed"] = True
+                self.ctx.validation = {"ok": True, "iterations": iteration, "history": history}
+                self.ctx.tests = {
+                    **(self.ctx.tests or {}),
+                    "result": {**((self.ctx.tests or {}).get("result") or {}), **(test_result or {}),
+                               "output": (test_result.get("output") or "")[-2000:]},
+                    "passed": True,
+                }
                 self.ctx.save()
                 self.done(f"Validation passed after {iteration} iteration(s) — "
-                          f"{test_result.get('passed', 0)} tests green")
+                          f"{(test_result or {}).get('passed', 0)} tests green")
                 return self.ctx.validation
 
             errors = [f for f in report.findings if f.severity == "error"]
@@ -55,8 +66,7 @@ class DebuggingAgent(BaseAgent):
                 break
             self.think(f"Applied {fixed} fix(es); re-validating")
 
-        self.ctx.validation = {"ok": False, "iterations": len(history),
-                               "history": history}
+        self.ctx.validation = {"ok": False, "iterations": len(history), "history": history}
         self.ctx.known_issues.append("Validation did not fully pass; see debugging history")
         self.ctx.save()
         self.fail("Validation still failing after the debugging loop",

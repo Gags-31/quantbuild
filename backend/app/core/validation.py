@@ -144,26 +144,35 @@ def build_verification(backend_dir: Path, report: ValidationReport) -> bool:
 
 
 def run_tests(backend_dir: Path, report: ValidationReport) -> dict[str, Any]:
-    """Execute the generated pytest suite."""
-    proc = subprocess.run(
-        [sys.executable, "-m", "pytest", "tests", "-q", "--tb=short",
-         "--disable-warnings", "-p", "no:cacheprovider"],
-        cwd=backend_dir, capture_output=True, text=True, timeout=600,
-    )
+    """Execute the generated pytest suite (fast flags, bounded timeout)."""
+    try:
+        proc = subprocess.run(
+            [sys.executable, "-m", "pytest", "tests", "-q", "--tb=no", "-x",
+             "--disable-warnings", "-p", "no:cacheprovider"],
+            cwd=backend_dir, capture_output=True, text=True, timeout=120,
+        )
+    except subprocess.TimeoutExpired:
+        report.add("tests", "error", "pytest timed out")
+        report.stage_summary("tests", "failed", "timed out after 120s")
+        return {"ok": False, "passed": 0, "failed": 1, "output": "timeout", "returncode": 124}
+
     output = (proc.stdout + "\n" + proc.stderr).strip()
     passed = failed = 0
+    import re
     for line in output.splitlines():
-        if line.startswith(("passed", "failed")) or " passed" in line or " failed" in line:
-            import re
+        if "passed" in line or "failed" in line or "error" in line:
             mp = re.search(r"(\d+) passed", line)
             mf = re.search(r"(\d+) failed", line)
+            me = re.search(r"(\d+) error", line)
             if mp:
                 passed = int(mp.group(1))
             if mf:
                 failed = int(mf.group(1))
+            if me:
+                failed += int(me.group(1))
     ok = proc.returncode == 0
     if not ok:
-        failures = [ln for ln in output.splitlines() if ln.startswith("FAILED")]
+        failures = [ln for ln in output.splitlines() if ln.startswith(("FAILED", "ERROR"))]
         for ln in failures[:10]:
             report.add("tests", "error", ln)
         if not failures:
@@ -171,11 +180,12 @@ def run_tests(backend_dir: Path, report: ValidationReport) -> dict[str, Any]:
             report.add("tests", "error", tail[-1][:400] if tail else "pytest failed")
     report.stage_summary("tests", "passed" if ok else "failed",
                          f"{passed} passed, {failed} failed")
-    return {"ok": ok, "passed": passed, "failed": failed, "output": output[-6000:],
+    return {"ok": ok, "passed": passed, "failed": failed, "output": output[-4000:],
             "returncode": proc.returncode}
 
 
-def full_pipeline(backend_dir: Path, *, run_pytest: bool = True) -> tuple[ValidationReport, dict[str, Any]]:
+def full_pipeline(backend_dir: Path, *, run_pytest: bool = True,
+                  cached_test_result: dict[str, Any] | None = None) -> tuple[ValidationReport, dict[str, Any]]:
     report = ValidationReport()
     test_result: dict[str, Any] = {"ok": None, "output": ""}
 
@@ -189,4 +199,8 @@ def full_pipeline(backend_dir: Path, *, run_pytest: bool = True) -> tuple[Valida
         return report, test_result
     if run_pytest:
         test_result = run_tests(backend_dir, report)
+    elif cached_test_result and cached_test_result.get("ok"):
+        test_result = dict(cached_test_result)
+        report.stage_summary("tests", "passed",
+                             f"{test_result.get('passed', 0)} passed (verified by prior run)")
     return report, test_result
