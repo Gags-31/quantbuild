@@ -114,6 +114,90 @@ export interface Modification {
   affected: Record<string, string[]>;
 }
 
+export interface VersionMeta {
+  id: string;
+  reason: string;
+  created_at: number;
+  status?: string;
+  file_count?: number;
+}
+
+export interface VersionDiff {
+  a: string;
+  b: string;
+  changed: number;
+  changes: { path: string; status: string; diff: string }[];
+}
+
+export interface ChatResponse {
+  answer: string;
+  citations: { source: string; excerpt: string }[];
+  sources_searched: number;
+}
+
+export interface QualityCheck {
+  name: string;
+  passed: boolean;
+  detail: string;
+  severity: string;
+}
+
+export interface QualityReport {
+  score: number;
+  grade: string;
+  gates_passed: boolean;
+  checks: QualityCheck[];
+  findings: { gate: string; severity: string; detail: string }[];
+  summary: string;
+}
+
+export interface TraceSpan {
+  agent: string;
+  started: number | null;
+  finished: number | null;
+  events: number;
+  errors: number;
+  duration_s: number | null;
+}
+
+export interface TraceReport {
+  project_id: string;
+  event_count: number;
+  agent_count: number;
+  spans: TraceSpan[];
+  est_tokens: number;
+  est_cost_usd: number;
+  mode: string;
+  note: string;
+}
+
+export interface MigrationResult {
+  instruction: string;
+  actions: { type: string; table?: string; [k: string]: unknown }[];
+  sql: string;
+  safe: boolean;
+  note: string;
+}
+
+export interface EvalResult {
+  ran_at: number;
+  projects_evaluated: number;
+  average_score: number;
+  results: { project_id: string; name: string; score: number; passed: number; total: number; checks: Record<string, boolean> }[];
+  summary: string;
+}
+
+export interface PluginInfo { name: string; path: string; kind: string; enabled: boolean }
+export interface ProjectTemplate { id: string; name: string; category: string; description: string; requirement: string; features: string[] }
+
+export interface ExportResult {
+  ok: boolean;
+  steps: { step: string; code: number; out: string }[];
+  bundle?: string | null;
+  remote?: string | null;
+  pushed?: boolean;
+}
+
 export interface Project {
   id: string;
   name: string;
@@ -137,6 +221,10 @@ export interface Project {
   known_issues: string[];
   modifications: Modification[];
   impact_analyses: ImpactAnalysis[];
+  quality?: QualityReport;
+  observability?: TraceReport;
+  migrations?: MigrationResult[];
+  export_info?: ExportResult;
 }
 
 export interface ProjectSummary {

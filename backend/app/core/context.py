@@ -45,6 +45,14 @@ class ProjectContext:
     known_issues: list[str] = field(default_factory=list)
     modifications: list[dict[str, Any]] = field(default_factory=list)
     impact_analyses: list[dict[str, Any]] = field(default_factory=list)
+    # --- v2 "extreme" platform features -----------------------------------
+    quality: dict[str, Any] = field(default_factory=dict)         # Quality gates
+    observability: dict[str, Any] = field(default_factory=dict)   # Pipeline trace/timings
+    migrations: list[dict[str, Any]] = field(default_factory=list) # NL migration history
+    plugins: list[dict[str, Any]] = field(default_factory=list)   # Plugin run history
+    export_info: dict[str, Any] = field(default_factory=dict)     # Git/GitHub export state
+    chat_history: list[dict[str, Any]] = field(default_factory=list) # Project chat log
+    target_stack: str = "react-fastapi"                           # Multi-stack target (extensible)
 
     # ------------------------------------------------------------ persistence
     @property

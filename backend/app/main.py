@@ -32,10 +32,8 @@ app = FastAPI(title="QuantBuild", version="1.0.0",
               description="AI-Powered Full-Stack Architecture Designer and "
                           "Intelligent Web Application Builder")
 
-app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:5173",
-                                                  "http://127.0.0.1:5173",
-                                                  "http://localhost:8000"],
-                   allow_credentials=True, allow_methods=["*"], allow_headers=["*"])
+app.add_middleware(CORSMiddleware, allow_origins=["*"],
+                   allow_credentials=False, allow_methods=["*"], allow_headers=["*"])
 
 _running: dict[str, asyncio.Task] = {}
 
@@ -70,11 +68,27 @@ def project_state(ctx: ProjectContext) -> dict[str, Any]:
     return data
 
 
+def _post_process(ctx: ProjectContext, reason: str) -> None:
+    try:
+        versions_mod.create_snapshot(ctx, reason=reason)
+    except Exception:
+        pass
+    try:
+        quality_mod.run_quality_gates(ctx)
+    except Exception:
+        pass
+    try:
+        obs_mod.build_trace(ctx)
+    except Exception:
+        pass
+
+
 async def run_pipeline_async(ctx: ProjectContext) -> None:
     loop = asyncio.get_running_loop()
 
     def work() -> None:
         ProjectManagerAgent(ctx).run_full_pipeline()
+        _post_process(ctx, "generation-complete")
 
     task = loop.run_in_executor(None, work)
     _running[ctx.id] = asyncio.ensure_future(task)
@@ -89,6 +103,7 @@ async def run_modification_async(ctx: ProjectContext, instruction: str) -> None:
 
     def work() -> None:
         ProjectManagerAgent(ctx).run_modification(instruction)
+        _post_process(ctx, f"modification:{instruction[:40]}")
 
     task = loop.run_in_executor(None, work)
     _running[ctx.id] = asyncio.ensure_future(task)
@@ -326,6 +341,217 @@ def preview_status(project_id: str) -> dict[str, Any]:
 @app.delete("/api/projects/{project_id}/preview")
 def stop_preview(project_id: str) -> dict[str, bool]:
     return {"stopped": sandbox.stop(project_id)}
+
+
+# ---------------------------------------------------------------------------
+# v2 "extreme" features: versions, chat, quality, traces, migrations, eval,
+# plugins, templates, export, deploy automation
+# ---------------------------------------------------------------------------
+
+from .core import versions as versions_mod
+from .core import chat as chat_mod
+from .core import quality as quality_mod
+from .core import observability as obs_mod
+from .core import migrations as migrations_mod
+from .core import eval_harness as eval_mod
+from .core import plugins as plugins_mod
+from .core import templates_lib as templates_mod
+from .core import export as export_mod
+
+
+class ChatRequest(BaseModel):
+    message: str = Field(min_length=1)
+
+
+class MigrationRequest(BaseModel):
+    instruction: str = Field(min_length=3)
+
+
+class RollbackRequest(BaseModel):
+    version_id: str
+
+
+class ExportRequest(BaseModel):
+    create_bundle: bool = True
+    try_github: bool = False
+    repo_name: str | None = None
+
+
+class PluginRunRequest(BaseModel):
+    plugin: str
+
+
+class WizardComposeRequest(BaseModel):
+    domain: str = "Web Application"
+    roles: list[str] = Field(default_factory=list)
+    entities: list[str] = Field(default_factory=list)
+    features: list[str] = Field(default_factory=list)
+    extra: str = ""
+
+
+# --- versions/time-travel -------------------------------------------------
+
+@app.get("/api/projects/{project_id}/versions")
+def list_versions(project_id: str) -> list[dict[str, Any]]:
+    ctx = get_ctx_or_404(project_id)
+    return versions_mod.list_versions(ctx)
+
+
+@app.post("/api/projects/{project_id}/versions")
+def create_version(project_id: str) -> dict[str, Any]:
+    ctx = get_ctx_or_404(project_id)
+    snap = versions_mod.create_snapshot(ctx, reason="manual")
+    ctx.save()
+    return snap
+
+
+@app.get("/api/projects/{project_id}/versions/diff")
+def diff_versions(project_id: str, a: str = "current", b: str = "current") -> dict[str, Any]:
+    ctx = get_ctx_or_404(project_id)
+    return versions_mod.diff_versions(ctx, a, b)
+
+
+@app.post("/api/projects/{project_id}/versions/rollback")
+def rollback_version(project_id: str, req: RollbackRequest) -> dict[str, Any]:
+    ctx = get_ctx_or_404(project_id)
+    return versions_mod.rollback(ctx, req.version_id)
+
+
+# --- chat (RAG over artifacts) --------------------------------------------
+
+@app.post("/api/projects/{project_id}/chat")
+def project_chat(project_id: str, req: ChatRequest) -> dict[str, Any]:
+    ctx = get_ctx_or_404(project_id)
+    result = chat_mod.chat(ctx, req.message, ctx.chat_history)
+    ctx.chat_history = (ctx.chat_history + [
+        {"role": "user", "content": req.message},
+        {"role": "assistant", "content": result["answer"]},
+    ])[-40:]
+    ctx.save()
+    return result
+
+
+# --- quality gates --------------------------------------------------------
+
+@app.get("/api/projects/{project_id}/quality")
+def project_quality(project_id: str) -> dict[str, Any]:
+    ctx = get_ctx_or_404(project_id)
+    return quality_mod.run_quality_gates(ctx)
+
+
+# --- observability / trace ------------------------------------------------
+
+@app.get("/api/projects/{project_id}/trace")
+def project_trace(project_id: str) -> dict[str, Any]:
+    ctx = get_ctx_or_404(project_id)
+    return obs_mod.build_trace(ctx)
+
+
+# --- NL migrations --------------------------------------------------------
+
+@app.post("/api/projects/{project_id}/migrate")
+def project_migrate(project_id: str, req: MigrationRequest) -> dict[str, Any]:
+    ctx = get_ctx_or_404(project_id)
+    return migrations_mod.analyze_migration(ctx, req.instruction)
+
+
+# --- eval harness ---------------------------------------------------------
+
+@app.get("/api/eval")
+def eval_harness() -> dict[str, Any]:
+    return eval_mod.run_eval()
+
+
+# --- plugins / agent SDK --------------------------------------------------
+
+@app.get("/api/plugins")
+def list_plugins() -> list[dict[str, Any]]:
+    return plugins_mod.discover_plugins()
+
+
+@app.post("/api/projects/{project_id}/plugins/run")
+def run_plugin(project_id: str, req: PluginRunRequest) -> dict[str, Any]:
+    ctx = get_ctx_or_404(project_id)
+    return plugins_mod.run_plugin(ctx, req.plugin)
+
+
+# --- template gallery & wizard --------------------------------------------
+
+@app.get("/api/templates")
+def list_templates() -> list[dict[str, Any]]:
+    return templates_mod.list_templates()
+
+
+@app.get("/api/templates/wizard")
+def template_wizard() -> dict[str, Any]:
+    return templates_mod.wizard()
+
+
+@app.post("/api/templates/compose")
+def compose_template(req: WizardComposeRequest) -> dict[str, str]:
+    text = templates_mod.compose_requirement(req.domain, req.roles, req.entities, req.features, req.extra)
+    return {"requirement": text}
+
+
+# --- export / GitHub ------------------------------------------------------
+
+@app.post("/api/projects/{project_id}/export")
+def export_project(project_id: str, req: ExportRequest) -> dict[str, Any]:
+    ctx = get_ctx_or_404(project_id)
+    return export_mod.export_git(ctx, req.create_bundle, req.try_github, req.repo_name)
+
+
+@app.get("/api/projects/{project_id}/export/bundle")
+def download_bundle(project_id: str):
+    ctx = get_ctx_or_404(project_id)
+    bundle = ctx.root / f"{ctx.id}.bundle"
+    if not bundle.exists():
+        raise HTTPException(404, "No git bundle yet. Use Export first.")
+    return StreamingResponse(open(bundle, "rb"), media_type="application/octet-stream",
+                             headers={"Content-Disposition": f'attachment; filename="{bundle.name}"'})
+
+
+# --- deploy automation (guided, free-tier friendly) -----------------------
+
+@app.get("/api/projects/{project_id}/deploy/guide")
+def deploy_guide(project_id: str) -> dict[str, Any]:
+    ctx = get_ctx_or_404(project_id)
+    name = ctx.name.lower().replace(" ", "-")
+    return {
+        "project": ctx.name,
+        "targets": [
+            {
+                "name": "Render (free)",
+                "steps": [
+                    "Push QuantBuild repo or the generated app to GitHub",
+                    "dashboard.render.com → New Web Service → connect repo",
+                    "Build: pip install -r backend/requirements.txt && cd frontend && npm install && npm run build",
+                    "Start: python run.py",
+                    "Set env PYTHON_VERSION=3.12; deploy → https://<name>.onrender.com",
+                ],
+                "requires_api": False,
+            },
+            {
+                "name": "Docker (local/VPS)",
+                "steps": [
+                    "cd generated project folder",
+                    "docker compose up --build",
+                    "API at :8000, Frontend at :5173 (or as configured)",
+                ],
+                "requires_api": False,
+            },
+            {
+                "name": "Cloudflare Containers",
+                "steps": [
+                    "npm install (root) then npm run deploy",
+                    "Requires Cloudflare account (free tier available) and wrangler login",
+                ],
+                "requires_api": False,
+                "note": "Cloudflare account auth needed; no paid API keys.",
+            },
+        ],
+        "generated_deploy_files": (ctx.deployment or {}).get("files", []),
+    }
 
 
 # ---------------------------------------------------------------------------

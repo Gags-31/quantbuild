@@ -46,6 +46,32 @@ export const api = {
   previewStatus: (id: string) => request<PreviewInfo>(`/api/projects/${id}/preview`),
   stopPreview: (id: string) =>
     request<{ stopped: boolean }>(`/api/projects/${id}/preview`, { method: "DELETE" }),
+
+  // v2 extreme
+  listVersions: (id: string) => request<import("./types").VersionMeta[]>(`/api/projects/${id}/versions`),
+  createVersion: (id: string) => request<import("./types").VersionMeta>(`/api/projects/${id}/versions`, { method: "POST" }),
+  diffVersions: (id: string, a: string, b: string) =>
+    request<import("./types").VersionDiff>(`/api/projects/${id}/versions/diff?a=${encodeURIComponent(a)}&b=${encodeURIComponent(b)}`),
+  rollbackVersion: (id: string, version_id: string) =>
+    request<{ rolled_back_to: string }>(`/api/projects/${id}/versions/rollback`, { method: "POST", body: JSON.stringify({ version_id }) }),
+  chat: (id: string, message: string) =>
+    request<import("./types").ChatResponse>(`/api/projects/${id}/chat`, { method: "POST", body: JSON.stringify({ message }) }),
+  quality: (id: string) => request<import("./types").QualityReport>(`/api/projects/${id}/quality`),
+  trace: (id: string) => request<import("./types").TraceReport>(`/api/projects/${id}/trace`),
+  migrate: (id: string, instruction: string) =>
+    request<import("./types").MigrationResult>(`/api/projects/${id}/migrate`, { method: "POST", body: JSON.stringify({ instruction }) }),
+  eval: () => request<import("./types").EvalResult>("/api/eval"),
+  plugins: () => request<import("./types").PluginInfo[]>("/api/plugins"),
+  runPlugin: (id: string, plugin: string) =>
+    request<any>(`/api/projects/${id}/plugins/run`, { method: "POST", body: JSON.stringify({ plugin }) }),
+  templates: () => request<import("./types").ProjectTemplate[]>("/api/templates"),
+  wizard: () => request<any>("/api/templates/wizard"),
+  composeRequirement: (body: { domain: string; roles: string[]; entities: string[]; features: string[]; extra: string }) =>
+    request<{ requirement: string }>("/api/templates/compose", { method: "POST", body: JSON.stringify(body) }),
+  exportProject: (id: string, opts: { create_bundle?: boolean; try_github?: boolean; repo_name?: string } = {}) =>
+    request<import("./types").ExportResult>(`/api/projects/${id}/export`, { method: "POST", body: JSON.stringify(opts) }),
+  bundleUrl: (id: string) => `/api/projects/${id}/export/bundle`,
+  deployGuide: (id: string) => request<any>(`/api/projects/${id}/deploy/guide`),
 };
 
 export function subscribeEvents(
