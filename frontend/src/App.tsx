@@ -346,18 +346,49 @@ export default function App() {
 
                     {!selectedId ? (
             <div className="space-y-8">
-              <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 rise-in">
-                {[
-                  { label: "Total Projects", value: projects.length, color: "text-gold-300", bg: "from-brand-500/20 to-indigo-500/10" },
-                  { label: "Generated", value: projects.filter(p=>p.status==="generated").length, color: "text-gold-300", bg: "from-gold-500/20 to-yellow-500/10" },
-                  { label: "In Progress", value: projects.filter(p=>["generating","modifying","created"].includes(p.status)).length, color: "text-gold-300", bg: "from-gold-500/20 to-red-500/10" },
-                  { label: "Failed", value: projects.filter(p=>p.status==="failed").length, color: "text-red-300", bg: "from-red-500/20 to-rose-500/10" },
-                ].map((s) => (
-                  <div key={s.label} className={`glass-panel rounded-xl p-4 bg-gradient-to-br ${s.bg} border border-white/5`}>
-                    <div className={`text-2xl font-bold ${s.color}`}>{s.value}</div>
-                    <div className="text-xs text-white mt-1 uppercase tracking-wide">{s.label}</div>
+              <div className="relative overflow-hidden rounded-2xl border border-gold-500/15 bg-gradient-to-br from-navy-900/90 via-navy-850/80 to-black/60 p-6 rise-in stat-glow">
+                <div className="absolute inset-0 hero-grid opacity-40 pointer-events-none"></div>
+                <div className="absolute -top-24 -right-24 w-72 h-72 bg-red-600/20 rounded-full blur-3xl pointer-events-none"></div>
+                <div className="absolute -bottom-24 -left-24 w-72 h-72 bg-gold-500/10 rounded-full blur-3xl pointer-events-none"></div>
+                <div className="relative">
+                  <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-4 mb-6">
+                    <div>
+                      <div className="text-xs uppercase tracking-[0.25em] text-gold-300 mb-2">QuantBuild Command Center</div>
+                      <h1 className="text-3xl md:text-4xl font-bold text-white">Build <span className="gradient-text">breathtaking apps</span> in minutes</h1>
+                      <p className="text-slate-300 mt-2 max-w-2xl">Generate, manage, preview, and evolve full-stack applications with AI agents — now with a powerful project control dashboard.</p>
+                    </div>
+                    <div className="flex gap-2">
+                      <button onClick={() => { refreshProjects(); api.stats().then(setStats).catch(()=>null); }} className="px-4 py-2 rounded-lg border border-gold-500/20 bg-navy-850/70 text-white/80 hover:text-white hover:border-red-500/50">Refresh</button>
+                      <button onClick={() => window.open("/docs", "_blank")} className="px-4 py-2 rounded-lg border border-gold-500/20 bg-navy-850/70 text-white/80 hover:text-white hover:border-red-500/50">API Docs</button>
+                    </div>
                   </div>
-                ))}
+
+                  <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
+                    {[
+                      { k:"Total Projects", v: stats?.total ?? projects.length, icon:"📁", c:"from-red-600/25 to-navy-900/40", t:"text-white" },
+                      { k:"Generated", v: stats?.generated ?? projects.filter(p=>p.status==="generated").length, icon:"✅", c:"from-gold-500/20 to-navy-900/40", t:"text-gold-300" },
+                      { k:"In Progress", v: stats?.in_progress ?? projects.filter(p=>["generating","modifying","created"].includes(p.status)).length, icon:"⚙️", c:"from-red-500/20 to-navy-900/40", t:"text-red-300" },
+                      { k:"Failed", v: stats?.failed ?? projects.filter(p=>p.status==="failed").length, icon:"⚠️", c:"from-red-700/20 to-black/30", t:"text-red-300" },
+                      { k:"Pinned", v: stats?.pinned ?? projects.filter(p=>p.pinned).length, icon:"📌", c:"from-gold-500/15 to-navy-900/40", t:"text-gold-300" },
+                      { k:"Archived", v: stats?.archived ?? projects.filter(p=>p.archived).length, icon:"🗄️", c:"from-navy-800/80 to-black/30", t:"text-white/80" },
+                      { k:"Templates Ready", v: 8, icon:"🧩", c:"from-gold-500/15 to-red-500/10", t:"text-gold-300" },
+                      { k:"AI Agents", v: 12, icon:"🤖", c:"from-red-500/15 to-navy-900/40", t:"text-white" },
+                      { k:"Engine", v: (config?.llm_online ? "Online" : "Ready"), icon:"⚡", c:"from-gold-500/20 to-red-500/10", t:"text-gold-300" },
+                      { k:"Localhost", v: "8001", icon:"🌐", c:"from-red-500/20 to-gold-500/10", t:"text-white" },
+                    ].map((tile) => (
+                      <div key={tile.k} className={`group relative overflow-hidden rounded-xl border border-gold-500/10 bg-gradient-to-br ${tile.c} p-4 hover:border-red-500/40 transition-all duration-200 hover:-translate-y-0.5`}>
+                        <div className="absolute inset-0 opacity-0 group-hover:opacity-100 transition bg-[radial-gradient(circle_at_top,rgba(250,204,21,0.12),transparent_55%)]"></div>
+                        <div className="relative">
+                          <div className="flex items-center justify-between mb-2">
+                            <span className="text-lg">{tile.icon}</span>
+                            <span className="text-[10px] uppercase tracking-wide text-slate-300">{tile.k}</span>
+                          </div>
+                          <div className={`text-2xl font-bold ${tile.t}`}>{tile.v}</div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
               </div>
 
               <NewProject onSubmit={create} busy={creating} />
