@@ -53,6 +53,12 @@ class ProjectContext:
     export_info: dict[str, Any] = field(default_factory=dict)     # Git/GitHub export state
     chat_history: list[dict[str, Any]] = field(default_factory=list) # Project chat log
     target_stack: str = "react-fastapi"                           # Multi-stack target (extensible)
+    # --- project management ------------------------------------------------
+    pinned: bool = False
+    archived: bool = False
+    tags: list[str] = field(default_factory=list)
+    notes: str = ""
+    updated_at: float = field(default_factory=time.time)
 
     # ------------------------------------------------------------ persistence
     @property
@@ -65,6 +71,7 @@ class ProjectContext:
 
     def save(self) -> None:
         self.root.mkdir(parents=True, exist_ok=True)
+        self.updated_at = time.time()
         data = asdict(self)
         # atomic write: never leave a partially-written project.json behind
         tmp = self.root / "project.json.tmp"
@@ -133,7 +140,12 @@ def list_projects() -> list[dict[str, Any]]:
                     "status": ctx.status,
                     "app_type": ctx.specification.get("app_type", ""),
                     "created_at": ctx.created_at,
+                    "updated_at": getattr(ctx, "updated_at", ctx.created_at),
                     "requirement": ctx.requirement,
+                    "pinned": bool(getattr(ctx, "pinned", False)),
+                    "archived": bool(getattr(ctx, "archived", False)),
+                    "tags": list(getattr(ctx, "tags", []) or []),
+                    "notes": getattr(ctx, "notes", "") or "",
                 })
-    projects.sort(key=lambda p: p["created_at"], reverse=True)
+    projects.sort(key=lambda p: (not p["pinned"], -float(p.get("updated_at") or p["created_at"] or 0)))
     return projects

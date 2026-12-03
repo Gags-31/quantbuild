@@ -51,7 +51,7 @@ export default function NewProject({
     <div className="max-w-4xl mx-auto">
       <div className="text-center mb-8 rise-in">
         <h1 className="text-4xl md:text-5xl font-bold gradient-text">Describe the application.</h1>
-        <p className="text-slate-400 mt-3 text-lg">QuantBuild designs, builds, tests and evolves it — end to end.</p>
+        <p className="text-white mt-3 text-lg">QuantBuild designs, builds, tests and evolves it — end to end.</p>
       </div>
 
       <div className="glass-panel rounded-xl p-5 shadow-xl rise-in" style={{ animationDelay: "0.05s" }}>
@@ -60,7 +60,7 @@ export default function NewProject({
           onChange={(e) => setRequirement(e.target.value)}
           rows={4}
           placeholder="e.g. Build an e-commerce platform where customers can browse products, add items to a cart, make payments and track their orders."
-          className="w-full rounded-lg p-4 text-slate-200 placeholder-slate-600 resize-none"
+          className="w-full rounded-lg p-4 text-white placeholder-slate-600 resize-none"
         />
         <div className="flex items-center gap-3 mt-4 flex-wrap">
           <input
@@ -69,7 +69,7 @@ export default function NewProject({
             placeholder="Project name (optional)"
             className="flex-1 min-w-[200px] rounded-lg px-4 py-2.5 text-sm"
           />
-          <button onClick={() => setShowWizard((v) => !v)} className="text-sm px-4 py-2.5 rounded-lg border border-surface-700 text-slate-300 hover:border-brand-500/50">
+          <button onClick={() => setShowWizard((v) => !v)} className="text-sm px-4 py-2.5 rounded-lg border border-gold-500/20 text-white/80 hover:border-red-500/50">
             🧭 Prompt Wizard
           </button>
           <button
@@ -82,23 +82,23 @@ export default function NewProject({
         </div>
 
         {showWizard && (
-          <div className="mt-4 p-4 rounded-lg border border-brand-500/20 bg-brand-500/5 space-y-3">
-            <div className="text-sm font-semibold text-brand-300">Prompt Wizard — compose a precise requirement</div>
+          <div className="mt-4 p-4 rounded-lg border border-gold-500/20 bg-red-500/5 space-y-3">
+            <div className="text-sm font-semibold text-gold-300">Prompt Wizard — compose a precise requirement</div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <label className="text-xs text-slate-400">Domain / App type
+              <label className="text-xs text-white">Domain / App type
                 <input className="w-full mt-1 px-3 py-2 text-sm" value={wiz.domain} onChange={(e) => setWiz({ ...wiz, domain: e.target.value })} />
               </label>
-              <label className="text-xs text-slate-400">Roles (comma-separated)
+              <label className="text-xs text-white">Roles (comma-separated)
                 <input className="w-full mt-1 px-3 py-2 text-sm" value={wiz.roles} onChange={(e) => setWiz({ ...wiz, roles: e.target.value })} />
               </label>
-              <label className="text-xs text-slate-400">Core entities
+              <label className="text-xs text-white">Core entities
                 <input className="w-full mt-1 px-3 py-2 text-sm" value={wiz.entities} onChange={(e) => setWiz({ ...wiz, entities: e.target.value })} />
               </label>
-              <label className="text-xs text-slate-400">Key features
+              <label className="text-xs text-white">Key features
                 <input className="w-full mt-1 px-3 py-2 text-sm" value={wiz.features} onChange={(e) => setWiz({ ...wiz, features: e.target.value })} />
               </label>
             </div>
-            <label className="text-xs text-slate-400 block">Extra details
+            <label className="text-xs text-white block">Extra details
               <input className="w-full mt-1 px-3 py-2 text-sm" value={wiz.extra} onChange={(e) => setWiz({ ...wiz, extra: e.target.value })} placeholder="e.g. include CSV export and analytics charts" />
             </label>
             <button onClick={compose} className="btn-glow text-sm">Compose requirement →</button>
@@ -107,14 +107,14 @@ export default function NewProject({
       </div>
 
       <div className="mt-5">
-        <p className="text-center text-xs text-slate-500 mb-2">Click any quick-start to generate that website instantly</p>
+        <p className="text-center text-xs text-white/80 mb-2">Click any quick-start to generate that website instantly</p>
         <div className="flex flex-wrap gap-2 justify-center">
           {EXAMPLES.map((ex) => (
             <button
               key={ex.label}
               disabled={busy}
               onClick={() => { if (!busy) onSubmit(ex.text, ex.label.replace(/^[^\s]+\s/, "")); }}
-              className="text-xs bg-surface-850/60 hover:bg-brand-600/20 border border-surface-800 hover:border-brand-500/50 text-slate-300 hover:text-white rounded-full px-3.5 py-1.5 transition disabled:opacity-40"
+              className="text-xs bg-navy-850/70 hover:bg-red-600/20 border border-gold-500/10 hover:border-red-500/50 text-white/80 hover:text-white rounded-full px-3.5 py-1.5 transition disabled:opacity-40"
               title="Click to generate this website"
             >
               {ex.label}
@@ -126,8 +126,8 @@ export default function NewProject({
       {templates.length > 0 && (
         <div className="mt-8">
           <div className="flex items-center justify-between mb-3">
-            <h2 className="text-sm font-semibold text-slate-400 uppercase tracking-wide">Template Gallery</h2>
-            <span className="text-xs text-slate-500">Select a template to build it instantly</span>
+            <h2 className="text-sm font-semibold text-white uppercase tracking-wide">Template Gallery</h2>
+            <span className="text-xs text-white/80">Select a template to build it instantly</span>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
             {templates.map((t) => (
@@ -139,14 +139,14 @@ export default function NewProject({
                 title="Click to generate this website"
               >
                 <div className="flex items-center justify-between mb-1">
-                  <span className="text-xs text-brand-400">{t.category}</span>
-                  <span className="text-[10px] text-emerald-400 opacity-0 group-hover:opacity-100 transition">⚡ Build →</span>
+                  <span className="text-xs text-red-400">{t.category}</span>
+                  <span className="text-[10px] text-gold-400 opacity-0 group-hover:opacity-100 transition">⚡ Build →</span>
                 </div>
-                <div className="text-sm font-semibold text-slate-200">{t.name}</div>
-                <div className="text-xs text-slate-500 mt-1 line-clamp-2">{t.description}</div>
+                <div className="text-sm font-semibold text-white">{t.name}</div>
+                <div className="text-xs text-white/80 mt-1 line-clamp-2">{t.description}</div>
                 <div className="flex flex-wrap gap-1 mt-2">
                   {t.features.slice(0, 3).map((f) => (
-                    <span key={f} className="text-[10px] px-1.5 py-0.5 rounded bg-surface-800 text-slate-400">{f}</span>
+                    <span key={f} className="text-[10px] px-1.5 py-0.5 rounded bg-navy-800 text-white">{f}</span>
                   ))}
                 </div>
               </button>
@@ -168,8 +168,8 @@ export default function NewProject({
         ].map(([icon, title, sub]) => (
           <div key={title} className="glass-panel rounded-lg p-4">
             <div className="text-2xl">{icon}</div>
-            <div className="text-sm font-medium text-slate-200 mt-1">{title}</div>
-            <div className="text-xs text-slate-500">{sub}</div>
+            <div className="text-sm font-medium text-white mt-1">{title}</div>
+            <div className="text-xs text-white/80">{sub}</div>
           </div>
         ))}
       </div>

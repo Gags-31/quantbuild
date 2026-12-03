@@ -31,6 +31,16 @@ export const api = {
   getProject: (id: string) => request<Project>(`/api/projects/${id}`),
   deleteProject: (id: string) =>
     request<{ status: string }>(`/api/projects/${id}`, { method: "DELETE" }),
+  renameProject: (id: string, name: string) =>
+    request<any>(`/api/projects/${id}`, { method: "PATCH", body: JSON.stringify({ name }) }),
+  updateProject: (id: string, data: { name?: string; pinned?: boolean; archived?: boolean; tags?: string[]; notes?: string }) =>
+    request<any>(`/api/projects/${id}`, { method: "PATCH", body: JSON.stringify(data) }),
+  duplicateProject: (id: string) =>
+    request<{ id: string; name: string; status: string }>(`/api/projects/${id}/duplicate`, { method: "POST" }),
+  bulkDelete: (ids: string[]) =>
+    request<{ deleted: string[]; count: number }>(`/api/projects/bulk-delete`, { method: "POST", body: JSON.stringify({ ids }) }),
+  stats: () => request<import("./types").ProjectStats>("/api/stats"),
+  metadata: (id: string) => request<any>(`/api/projects/${id}/metadata`),
   modifyProject: (id: string, instruction: string) =>
     request<{ status: string }>(`/api/projects/${id}/modify`, {
       method: "POST",

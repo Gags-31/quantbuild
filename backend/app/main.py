@@ -51,6 +51,18 @@ class ModifyRequest(BaseModel):
     instruction: str = Field(min_length=3)
 
 
+class RenameProjectRequest(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=120)
+    pinned: bool | None = None
+    archived: bool | None = None
+    tags: list[str] | None = None
+    notes: str | None = Field(default=None, max_length=5000)
+
+
+class BulkDeleteRequest(BaseModel):
+    ids: list[str] = Field(min_length=1, max_length=100)
+
+
 # ---------------------------------------------------------------------------
 # helpers
 # ---------------------------------------------------------------------------
@@ -137,6 +149,37 @@ def projects() -> list[dict[str, Any]]:
     return list_projects()
 
 
+@app.get("/api/stats")
+def stats() -> dict[str, Any]:
+    items = list_projects()
+    by_status: dict[str, int] = {}
+    for p in items:
+        by_status[p["status"]] = by_status.get(p["status"], 0) + 1
+    return {
+        "total": len(items),
+        "generated": by_status.get("generated", 0),
+        "failed": by_status.get("failed", 0),
+        "in_progress": sum(v for k, v in by_status.items() if k in {"generating", "modifying", "created"}),
+        "pinned": sum(1 for p in items if p.get("pinned")),
+        "archived": sum(1 for p in items if p.get("archived")),
+        "by_status": by_status,
+    }
+
+
+@app.post("/api/projects/bulk-delete")
+def bulk_delete(req: BulkDeleteRequest) -> dict[str, Any]:
+    import shutil
+    deleted = []
+    for pid in req.ids:
+        ctx = ProjectContext.load(pid)
+        if not ctx:
+            continue
+        sandbox.stop(pid)
+        shutil.rmtree(ctx.root, ignore_errors=True)
+        deleted.append(pid)
+    return {"deleted": deleted, "count": len(deleted)}
+
+
 # ---------------------------------------------------------------------------
 # project lifecycle
 # ---------------------------------------------------------------------------
@@ -165,6 +208,56 @@ def delete_project(project_id: str) -> dict[str, str]:
     import shutil
     shutil.rmtree(ctx.root, ignore_errors=True)
     return {"status": "deleted"}
+
+
+@app.patch("/api/projects/{project_id}")
+def update_project(project_id: str, req: RenameProjectRequest) -> dict[str, Any]:
+    ctx = get_ctx_or_404(project_id)
+    if req.name is not None and req.name.strip():
+        ctx.name = req.name.strip()
+    if req.pinned is not None:
+        ctx.pinned = bool(req.pinned)
+    if req.archived is not None:
+        ctx.archived = bool(req.archived)
+    if req.tags is not None:
+        clean = []
+        for t in req.tags:
+            t = str(t).strip().lower()
+            if t and t not in clean:
+                clean.append(t[:32])
+        ctx.tags = clean[:12]
+    if req.notes is not None:
+        ctx.notes = req.notes[:5000]
+    ctx.save()
+    return {"id": ctx.id, "name": ctx.name, "status": ctx.status, "pinned": ctx.pinned, "archived": ctx.archived, "tags": ctx.tags, "notes": ctx.notes}
+
+
+@app.post("/api/projects/{project_id}/duplicate", status_code=201)
+def duplicate_project(project_id: str) -> dict[str, Any]:
+    ctx = get_ctx_or_404(project_id)
+    import shutil, time as _time, uuid as _uuid
+    base = "".join(c if c.isalnum() else "-" for c in (ctx.name + "-copy").lower()).strip("-") or "app-copy"
+    base = "-".join(p for p in base.split("-") if p)[:40]
+    new_id = f"{base}-{_uuid.uuid4().hex[:8]}"
+    new_root = ctx.root.parent / new_id
+    shutil.copytree(ctx.root, new_root)
+    new_ctx = ProjectContext.load(new_id)
+    if new_ctx is None:
+        # fallback: patch project.json directly
+        pj = new_root / "project.json"
+        data = json.loads(pj.read_text(encoding="utf-8"))
+        data["id"] = new_id
+        data["name"] = f"{ctx.name} (Copy)"
+        data["created_at"] = _time.time()
+        pj.write_text(json.dumps(data, indent=2), encoding="utf-8")
+        new_ctx = ProjectContext.load(new_id)
+    if new_ctx is None:
+        raise HTTPException(500, "Failed to duplicate project")
+    new_ctx.id = new_id
+    new_ctx.name = f"{ctx.name} (Copy)"
+    new_ctx.created_at = _time.time()
+    new_ctx.save()
+    return {"id": new_ctx.id, "name": new_ctx.name, "status": new_ctx.status}
 
 
 @app.post("/api/projects/{project_id}/modify")
@@ -212,6 +305,18 @@ def download_zip(project_id: str) -> StreamingResponse:
     return StreamingResponse(buffer, media_type="application/zip",
                              headers={"Content-Disposition":
                                       f'attachment; filename="{filename}"'})
+
+
+@app.get("/api/projects/{project_id}/metadata")
+def project_metadata(project_id: str) -> dict[str, Any]:
+    ctx = get_ctx_or_404(project_id)
+    return {
+        "id": ctx.id, "name": ctx.name, "status": ctx.status, "requirement": ctx.requirement,
+        "created_at": ctx.created_at, "updated_at": getattr(ctx, "updated_at", ctx.created_at),
+        "pinned": getattr(ctx, "pinned", False), "archived": getattr(ctx, "archived", False),
+        "tags": getattr(ctx, "tags", []), "notes": getattr(ctx, "notes", ""),
+        "app_type": ctx.specification.get("app_type", ""), "file_count": len(ctx.file_structure),
+    }
 
 
 # ---------------------------------------------------------------------------

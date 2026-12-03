@@ -233,7 +233,22 @@ export interface ProjectSummary {
   status: string;
   app_type: string;
   created_at: number;
+  updated_at?: number;
   requirement: string;
+  pinned?: boolean;
+  archived?: boolean;
+  tags?: string[];
+  notes?: string;
+}
+
+export interface ProjectStats {
+  total: number;
+  generated: number;
+  failed: number;
+  in_progress: number;
+  pinned: number;
+  archived: number;
+  by_status: Record<string, number>;
 }
 
 export interface PipelineEvent {

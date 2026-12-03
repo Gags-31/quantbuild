@@ -15,12 +15,22 @@ export default function App() {
   const [creating, setCreating] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [query, setQuery] = useState("");
+  const [sortBy, setSortBy] = useState<"newest" | "updated" | "name" | "status">("newest");
+  const [statusFilter, setStatusFilter] = useState<"all" | "generated" | "generating" | "failed" | "archived">("all");
+  const [tagFilter, setTagFilter] = useState("");
+  const [showArchived, setShowArchived] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<Record<string, boolean>>({});
+  const [stats, setStats] = useState<any>(null);
+  const searchRef = useRef<HTMLInputElement | null>(null);
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   // ------------------------------------------------------------ data loading
   const refreshProjects = useCallback(async () => {
     try {
-      setProjects(await api.listProjects());
+      const list = await api.listProjects();
+      setProjects(list);
+      api.stats().then(setStats).catch(() => null);
     } catch {
       /* backend not ready */
     }
@@ -29,7 +39,16 @@ export default function App() {
   useEffect(() => {
     api.config().then(setConfig).catch(() => setConfig(null));
     refreshProjects();
+    api.stats().then(setStats).catch(() => null);
   }, [refreshProjects]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); searchRef.current?.focus(); }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
   const loadProject = useCallback(async (id: string) => {
     try {
@@ -135,11 +154,68 @@ export default function App() {
     refreshProjects();
   };
 
+  const rename = async (id: string, current: string) => {
+    const name = window.prompt("Rename project", current);
+    if (!name || !name.trim() || name.trim() === current) return;
+    try {
+      await api.renameProject(id, name.trim());
+      await refreshProjects();
+      if (selectedId === id) await loadProject(id);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Rename failed");
+    }
+  };
+
+  const duplicate = async (id: string) => {
+    try {
+      const d = await api.duplicateProject(id);
+      await refreshProjects();
+      await select(d.id);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Duplicate failed");
+    }
+  };
+
+  const patchProject = async (id: string, data: any) => {
+    try { await api.updateProject(id, data); await refreshProjects(); if (selectedId === id) await loadProject(id); }
+    catch (err) { setError(err instanceof Error ? err.message : "Update failed"); }
+  };
+  const togglePin = (p: ProjectSummary) => patchProject(p.id, { pinned: !p.pinned });
+  const toggleArchive = (p: ProjectSummary) => patchProject(p.id, { archived: !p.archived });
+  const editTags = async (p: ProjectSummary) => {
+    const val = window.prompt("Tags (comma-separated)", (p.tags || []).join(", "));
+    if (val === null) return;
+    const tags = val.split(",").map(s => s.trim()).filter(Boolean);
+    await patchProject(p.id, { tags });
+  };
+  const editNotes = async (p: ProjectSummary) => {
+    const val = window.prompt("Project notes", p.notes || "");
+    if (val === null) return;
+    await patchProject(p.id, { notes: val });
+  };
+  const copyText = async (label: string, value: string) => {
+    try { await navigator.clipboard.writeText(value); setError(""); } catch { window.prompt(label, value); }
+  };
+  const bulkDelete = async () => {
+    const ids = Object.keys(selectedIds).filter(id => selectedIds[id]);
+    if (ids.length === 0) return;
+    if (!window.confirm(`Delete ${ids.length} selected project(s)?`)) return;
+    try { await api.bulkDelete(ids); setSelectedIds({}); if (selectedId && ids.includes(selectedId)) select(null); await refreshProjects(); }
+    catch (err) { setError(err instanceof Error ? err.message : "Bulk delete failed"); }
+  };
+  const exportMetadata = async (id: string) => {
+    try {
+      const m = await api.metadata(id);
+      const blob = new Blob([JSON.stringify(m, null, 2)], { type: "application/json" });
+      const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `${id}-metadata.json`; a.click(); URL.revokeObjectURL(a.href);
+    } catch (err) { setError(err instanceof Error ? err.message : "Export failed"); }
+  };
+
   // ------------------------------------------------------------------ render
   return (
     <div className="min-h-screen flex flex-col">
       {/* top bar */}
-      <header className="border-b border-surface-800/60 bg-surface-900/60 backdrop-blur-xl sticky top-0 z-20">
+      <header className="border-b border-gold-500/10 bg-navy-900/70 backdrop-blur-xl sticky top-0 z-20">
         <div className="max-w-[1600px] mx-auto px-5 h-14 flex items-center gap-3">
           <button onClick={() => select(null)} className="flex items-center gap-2.5">
             <span className="w-8 h-8 rounded-lg flex items-center justify-center text-white text-base shadow-lg"
@@ -148,7 +224,7 @@ export default function App() {
             </span>
             <span className="font-bold text-lg gradient-text">QuantBuild</span>
           </button>
-          <span className="text-xs text-slate-500 hidden sm:block">
+          <span className="text-xs text-white/80 hidden sm:block">
             AI-Powered Full-Stack Architecture Designer &amp; App Builder
           </span>
           <div className="ml-auto flex items-center gap-3">
@@ -156,8 +232,8 @@ export default function App() {
               <span
                 className={`text-xs px-2.5 py-1 rounded-full font-mono ${
                   config.llm_online
-                    ? "bg-emerald-500/15 text-emerald-400"
-                    : "bg-emerald-500/15 text-emerald-400"
+                    ? "bg-gold-500/15 text-gold-400"
+                    : "bg-gold-500/15 text-gold-400"
                 }`}
                 title={`Engine: ${config.llm_model} · provider: ${config.llm_provider}`}
               >
@@ -166,7 +242,7 @@ export default function App() {
                   : "● Online · Heuristic AI (ready)"}
               </span>
             ) : (
-              <span className="text-xs px-2.5 py-1 rounded-full font-mono bg-slate-500/15 text-slate-400">
+              <span className="text-xs px-2.5 py-1 rounded-full font-mono bg-slate-500/15 text-white">
                 ● Connecting…
               </span>
             )}
@@ -176,55 +252,86 @@ export default function App() {
 
       <div className="flex-1 max-w-[1600px] mx-auto w-full px-5 py-6 flex gap-6">
         {/* sidebar */}
-        <aside className="w-60 shrink-0 hidden md:block">
-          <button
-            onClick={() => select(null)}
-            className="btn-glow w-full mb-4"
-          >
-            + New Application
-          </button>
-          <div className="text-xs text-slate-500 uppercase tracking-wide mb-2">Projects</div>
-          <div className="space-y-1.5">
-            {projects.length === 0 && (
-              <p className="text-xs text-slate-600 px-1">No projects yet — describe an app to begin.</p>
-            )}
-            {projects.map((p) => (
-              <div
-                key={p.id}
-                className={`group rounded-lg border px-3 py-2.5 cursor-pointer transition glass-panel-hover ${
-                  selectedId === p.id
-                    ? "border-brand-500/50 bg-brand-600/10 shadow-[0_0_18px_rgba(99,102,241,0.18)]"
-                    : "border-surface-800/70 bg-surface-850/40 hover:border-slate-700"
-                }`}
-                onClick={() => select(p.id)}
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-sm font-medium text-slate-200 truncate">{p.name}</span>
-                  <button
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      remove(p.id);
-                    }}
-                    className="text-slate-600 hover:text-red-400 opacity-0 group-hover:opacity-100 transition text-xs"
-                    title="Delete project"
-                  >
-                    ✕
-                  </button>
+        <aside className="w-72 shrink-0 hidden md:block">
+          <button onClick={() => select(null)} className="btn-glow w-full mb-3">+ New Application</button>
+
+          <div className="flex items-center justify-between mb-2">
+            <div className="text-xs text-slate-300 uppercase tracking-wide">Projects ({projects.length})</div>
+            <div className="flex gap-2">
+              <button onClick={refreshProjects} className="text-xs text-slate-300 hover:text-white" title="Refresh">↻</button>
+              <button onClick={bulkDelete} className="text-xs text-red-400 hover:text-red-300" title="Delete selected">🗑</button>
+            </div>
+          </div>
+
+          <div className="flex gap-2 mb-2">
+            <input ref={searchRef} value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search (Ctrl+K)..." className="flex-1 min-w-0 px-3 py-2 rounded-lg bg-navy-850/70 border border-gold-500/10 text-sm text-white placeholder:text-slate-300 outline-none focus:border-gold-400/60" />
+            <select value={sortBy} onChange={(e) => setSortBy(e.target.value as any)} className="px-2 py-2 rounded-lg bg-navy-850/70 border border-gold-500/10 text-xs text-white/80">
+              <option value="newest">Newest</option>
+              <option value="updated">Updated</option>
+              <option value="name">Name</option>
+              <option value="status">Status</option>
+            </select>
+          </div>
+
+          <div className="flex flex-wrap gap-1 mb-2">
+            {(["all","generated","generating","failed","archived"] as const).map(f => (
+              <button key={f} onClick={() => setStatusFilter(f)} className={`text-[10px] px-2 py-1 rounded-full border ${statusFilter===f?"bg-red-600/20 border-red-500/50 text-gold-300":"bg-navy-850/50 border-gold-500/10 text-slate-300 hover:text-white"}`}>{f}</button>
+            ))}
+          </div>
+          <div className="flex gap-2 mb-3">
+            <input value={tagFilter} onChange={(e)=>setTagFilter(e.target.value)} placeholder="Filter tag..." className="flex-1 px-2 py-1.5 rounded-lg bg-navy-850/70 border border-gold-500/10 text-xs text-white" />
+            <label className="text-[11px] text-slate-300 flex items-center gap-1"><input type="checkbox" checked={showArchived} onChange={e=>setShowArchived(e.target.checked)} /> Archived</label>
+          </div>
+
+          <div className="space-y-1.5 max-h-[calc(100vh-320px)] overflow-auto pr-1">
+            {(() => {
+              const q = query.trim().toLowerCase();
+              const tf = tagFilter.trim().toLowerCase();
+              const filtered = projects.filter((p) => {
+                if (!showArchived && p.archived && statusFilter !== "archived") return false;
+                if (statusFilter === "archived" && !p.archived) return false;
+                if (statusFilter === "generated" && p.status !== "generated") return false;
+                if (statusFilter === "failed" && p.status !== "failed") return false;
+                if (statusFilter === "generating" && !["generating","modifying","created"].includes(p.status)) return false;
+                if (tf && !(p.tags||[]).some(t => t.toLowerCase().includes(tf))) return false;
+                if (q && ![p.name,p.app_type,p.status,p.id,p.requirement||"",...(p.tags||[]),p.notes||""].join(" ").toLowerCase().includes(q)) return false;
+                return true;
+              });
+              const sorted = [...filtered].sort((a,b) => {
+                if (sortBy === "name") return a.name.localeCompare(b.name);
+                if (sortBy === "status") return a.status.localeCompare(b.status);
+                if (sortBy === "updated") return (b.updated_at||b.created_at||0)-(a.updated_at||a.created_at||0);
+                return (b.created_at||0)-(a.created_at||0);
+              });
+              if (projects.length === 0) return <p className="text-xs text-slate-300 px-1">No projects yet — describe an app to begin.</p>;
+              if (sorted.length === 0) return <p className="text-xs text-slate-300 px-1">No projects match filters.</p>;
+              return sorted.map((p) => (
+              <div key={p.id} className={`group rounded-xl border px-3 py-2.5 cursor-pointer transition glass-panel-hover ${selectedId===p.id?"border-red-500/50 bg-red-600/10":"border-gold-500/10 bg-navy-850/50 hover:border-red-500/30"}`} onClick={() => select(p.id)}>
+                <div className="flex items-center gap-2">
+                  <input type="checkbox" checked={!!selectedIds[p.id]} onClick={(e)=>e.stopPropagation()} onChange={(e)=>setSelectedIds(s=>({...s,[p.id]:e.target.checked}))} />
+                  <span className="text-sm font-medium text-white truncate flex-1">{p.pinned ? "📌 " : ""}{p.name}</span>
                 </div>
-                <div className="text-xs text-slate-500 truncate">{p.app_type || "…"}</div>
-                <div
-                  className={`text-xs mt-1 ${
-                    p.status === "generated"
-                      ? "text-emerald-400"
-                      : p.status === "failed"
-                        ? "text-red-400"
-                        : "text-brand-400"
-                  }`}
-                >
-                  {p.status}
+                <div className="text-xs text-slate-300 truncate mt-0.5">{p.app_type || "—"}</div>
+                <div className="flex flex-wrap gap-1 mt-1">{(p.tags||[]).slice(0,3).map(tg => <span key={tg} className="text-[10px] px-1.5 py-0.5 rounded bg-navy-800 text-gold-300">{tg}</span>)}</div>
+                <div className="flex items-center justify-between mt-1">
+                  <span className={`text-xs ${p.status==="generated"?"text-gold-400":p.status==="failed"?"text-red-400":"text-red-400"}`}>{p.status}{p.archived?" · archived":""}</span>
+                  <span className="text-[10px] text-slate-300">{new Date((p.updated_at||p.created_at||0)*1000).toLocaleDateString()}</span>
+                </div>
+                <div className="flex gap-1 mt-2 opacity-0 group-hover:opacity-100 transition flex-wrap">
+                  <button onClick={(e)=>{e.stopPropagation();togglePin(p);}} className="text-[10px] px-1.5 py-0.5 rounded bg-navy-800 text-white/80" title="Pin/unpin">Pin</button>
+                  <button onClick={(e)=>{e.stopPropagation();toggleArchive(p);}} className="text-[10px] px-1.5 py-0.5 rounded bg-navy-800 text-white/80" title="Archive">{p.archived?"Unarchive":"Archive"}</button>
+                  <button onClick={(e)=>{e.stopPropagation();editTags(p);}} className="text-[10px] px-1.5 py-0.5 rounded bg-navy-800 text-white/80">Tags</button>
+                  <button onClick={(e)=>{e.stopPropagation();editNotes(p);}} className="text-[10px] px-1.5 py-0.5 rounded bg-navy-800 text-white/80">Notes</button>
+                  <button onClick={(e)=>{e.stopPropagation();duplicate(p.id);}} className="text-[10px] px-1.5 py-0.5 rounded bg-navy-800 text-white/80">Copy</button>
+                  <button onClick={(e)=>{e.stopPropagation();rename(p.id,p.name);}} className="text-[10px] px-1.5 py-0.5 rounded bg-navy-800 text-white/80">Rename</button>
+                  <button onClick={(e)=>{e.stopPropagation();copyText("Project ID", p.id);}} className="text-[10px] px-1.5 py-0.5 rounded bg-navy-800 text-white/80">ID</button>
+                  <button onClick={(e)=>{e.stopPropagation();copyText("Preview URL", `${location.origin}/preview/${p.id}`);}} className="text-[10px] px-1.5 py-0.5 rounded bg-navy-800 text-white/80">Link</button>
+                  <button onClick={(e)=>{e.stopPropagation();exportMetadata(p.id);}} className="text-[10px] px-1.5 py-0.5 rounded bg-navy-800 text-white/80">JSON</button>
+                  <button onClick={(e)=>{e.stopPropagation();remove(p.id);}} className="text-[10px] px-1.5 py-0.5 rounded bg-red-900/40 text-red-300">Del</button>
                 </div>
               </div>
-            ))}
+              ));
+            })()}
           </div>
         </aside>
 
@@ -237,13 +344,56 @@ export default function App() {
             </div>
           )}
 
-          {!selectedId ? (
-            <NewProject onSubmit={create} busy={creating} />
+                    {!selectedId ? (
+            <div className="space-y-8">
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 rise-in">
+                {[
+                  { label: "Total Projects", value: projects.length, color: "text-gold-300", bg: "from-brand-500/20 to-indigo-500/10" },
+                  { label: "Generated", value: projects.filter(p=>p.status==="generated").length, color: "text-gold-300", bg: "from-gold-500/20 to-yellow-500/10" },
+                  { label: "In Progress", value: projects.filter(p=>["generating","modifying","created"].includes(p.status)).length, color: "text-gold-300", bg: "from-gold-500/20 to-red-500/10" },
+                  { label: "Failed", value: projects.filter(p=>p.status==="failed").length, color: "text-red-300", bg: "from-red-500/20 to-rose-500/10" },
+                ].map((s) => (
+                  <div key={s.label} className={`glass-panel rounded-xl p-4 bg-gradient-to-br ${s.bg} border border-white/5`}>
+                    <div className={`text-2xl font-bold ${s.color}`}>{s.value}</div>
+                    <div className="text-xs text-white mt-1 uppercase tracking-wide">{s.label}</div>
+                  </div>
+                ))}
+              </div>
+
+              <NewProject onSubmit={create} busy={creating} />
+
+              {projects.length > 0 && (
+                <div className="rise-in" style={{ animationDelay: "0.08s" }}>
+                  <div className="flex items-center justify-between mb-3">
+                    <h2 className="text-sm font-semibold text-white/80 uppercase tracking-wide">Readymade & Recent Projects</h2>
+                    <span className="text-xs text-white/80">Click to open</span>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
+                    {[...projects].sort((a,b)=>(b.created_at||0)-(a.created_at||0)).slice(0,9).map((p) => (
+                      <button key={p.id} onClick={() => select(p.id)} className="text-left glass-panel glass-panel-hover rounded-xl p-4 group">
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="min-w-0">
+                            <div className="text-sm font-semibold text-white truncate group-hover:text-white">{p.name}</div>
+                            <div className="text-xs text-white/80 truncate mt-0.5">{p.app_type || "Application"}</div>
+                          </div>
+                          <span className={`shrink-0 text-[10px] px-2 py-1 rounded-full ${p.status==="generated"?"bg-gold-500/15 text-gold-400":p.status==="failed"?"bg-red-500/15 text-red-400":"bg-red-500/15 text-gold-300"}`}>{p.status}</span>
+                        </div>
+                        <div className="text-xs text-white/80 mt-3 line-clamp-2">{p.requirement || "No requirement summary"}</div>
+                        <div className="mt-3 flex items-center justify-between text-[11px] text-white/80">
+                          <span>{p.created_at ? new Date(p.created_at * 1000).toLocaleString() : ""}</span>
+                          <span className="text-gold-300 opacity-0 group-hover:opacity-100 transition">Open →</span>
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
           ) : (
             <div className="space-y-6">
               {project && (project.status === "generating" || project.status === "modifying" || events.length > 0) && (
                 <div className="glass-panel rounded-xl p-4">
-                  <div className="text-xs text-brand-300/80 uppercase tracking-wide mb-3 flex items-center gap-2">
+                  <div className="text-xs text-gold-300/80 uppercase tracking-wide mb-3 flex items-center gap-2">
                     <span className="h-2 w-2 rounded-full bg-brand-400 dot-pulse" />
                     Multi-Agent Pipeline — live
                   </div>
@@ -260,14 +410,14 @@ export default function App() {
                   busy={busy || project.status === "modifying"}
                 />
               ) : (
-                <div className="text-slate-500 text-sm">Loading project…</div>
+                <div className="text-white/80 text-sm">Loading project...</div>
               )}
             </div>
           )}
         </main>
       </div>
 
-      <footer className="border-t border-surface-800 py-4 text-center text-xs text-slate-600">
+      <footer className="border-t border-gold-500/10 py-4 text-center text-xs text-white">
         QuantBuild — Requirement → Architecture → Database → API → Code → Test → Debug → Secure → Deploy
       </footer>
     </div>
