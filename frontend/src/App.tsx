@@ -345,48 +345,108 @@ export default function App() {
           )}
 
                     {!selectedId ? (
-            <div className="space-y-8">
-              <div className="relative overflow-hidden rounded-2xl border border-gold-500/15 bg-gradient-to-br from-navy-900/90 via-navy-850/80 to-black/60 p-6 rise-in stat-glow">
-                <div className="absolute inset-0 hero-grid opacity-40 pointer-events-none"></div>
-                <div className="absolute -top-24 -right-24 w-72 h-72 bg-red-600/20 rounded-full blur-3xl pointer-events-none"></div>
-                <div className="absolute -bottom-24 -left-24 w-72 h-72 bg-gold-500/10 rounded-full blur-3xl pointer-events-none"></div>
+            <div className="space-y-6">
+              {/* COMMAND HERO + 10 TILES */}
+              <div className="relative overflow-hidden rounded-2xl border border-gold-500/15 bg-gradient-to-br from-navy-900/95 via-navy-850/85 to-black/70 p-6 rise-in stat-glow">
+                <div className="absolute inset-0 hero-grid opacity-30 pointer-events-none"></div>
+                <div className="absolute -top-24 -right-20 w-80 h-80 bg-red-600/20 rounded-full blur-3xl pointer-events-none"></div>
+                <div className="absolute -bottom-20 -left-16 w-72 h-72 bg-gold-500/10 rounded-full blur-3xl pointer-events-none"></div>
                 <div className="relative">
-                  <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-4 mb-6">
+                  <div className="flex flex-col xl:flex-row xl:items-end xl:justify-between gap-4 mb-6">
                     <div>
-                      <div className="text-xs uppercase tracking-[0.25em] text-gold-300 mb-2">QuantBuild Command Center</div>
-                      <h1 className="text-3xl md:text-4xl font-bold text-white">Build <span className="gradient-text">breathtaking apps</span> in minutes</h1>
-                      <p className="text-slate-300 mt-2 max-w-2xl">Generate, manage, preview, and evolve full-stack applications with AI agents — now with a powerful project control dashboard.</p>
+                      <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-gold-500/20 bg-black/20 text-[11px] uppercase tracking-[0.25em] text-gold-300 mb-3">
+                        <span className="w-1.5 h-1.5 rounded-full bg-gold-400 dot-pulse"></span> QuantBuild Command Center
+                      </div>
+                      <h1 className="text-3xl md:text-5xl font-bold text-white leading-tight">Build <span className="gradient-text">production-grade apps</span><br/><span className="text-white/90">with an AI agent pipeline</span></h1>
+                      <p className="text-slate-300 mt-3 max-w-3xl">Plan, generate, test, preview, version, and export full-stack applications from one professional control surface.</p>
                     </div>
-                    <div className="flex gap-2">
+                    <div className="flex flex-wrap gap-2">
                       <button onClick={() => { refreshProjects(); api.stats().then(setStats).catch(()=>null); }} className="px-4 py-2 rounded-lg border border-gold-500/20 bg-navy-850/70 text-white/80 hover:text-white hover:border-red-500/50">Refresh</button>
                       <button onClick={() => window.open("/docs", "_blank")} className="px-4 py-2 rounded-lg border border-gold-500/20 bg-navy-850/70 text-white/80 hover:text-white hover:border-red-500/50">API Docs</button>
+                      <button onClick={() => select(null)} className="btn-glow">New Build</button>
                     </div>
                   </div>
 
                   <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
                     {[
-                      { k:"Total Projects", v: stats?.total ?? projects.length, icon:"📁", c:"from-red-600/25 to-navy-900/40", t:"text-white" },
-                      { k:"Generated", v: stats?.generated ?? projects.filter(p=>p.status==="generated").length, icon:"✅", c:"from-gold-500/20 to-navy-900/40", t:"text-gold-300" },
-                      { k:"In Progress", v: stats?.in_progress ?? projects.filter(p=>["generating","modifying","created"].includes(p.status)).length, icon:"⚙️", c:"from-red-500/20 to-navy-900/40", t:"text-red-300" },
-                      { k:"Failed", v: stats?.failed ?? projects.filter(p=>p.status==="failed").length, icon:"⚠️", c:"from-red-700/20 to-black/30", t:"text-red-300" },
-                      { k:"Pinned", v: stats?.pinned ?? projects.filter(p=>p.pinned).length, icon:"📌", c:"from-gold-500/15 to-navy-900/40", t:"text-gold-300" },
-                      { k:"Archived", v: stats?.archived ?? projects.filter(p=>p.archived).length, icon:"🗄️", c:"from-navy-800/80 to-black/30", t:"text-white/80" },
-                      { k:"Templates Ready", v: 8, icon:"🧩", c:"from-gold-500/15 to-red-500/10", t:"text-gold-300" },
-                      { k:"AI Agents", v: 12, icon:"🤖", c:"from-red-500/15 to-navy-900/40", t:"text-white" },
-                      { k:"Engine", v: (config?.llm_online ? "Online" : "Ready"), icon:"⚡", c:"from-gold-500/20 to-red-500/10", t:"text-gold-300" },
-                      { k:"Localhost", v: "8001", icon:"🌐", c:"from-red-500/20 to-gold-500/10", t:"text-white" },
+                      { k:"Total Projects", v: stats?.total ?? projects.length, icon:"📁", c:"from-red-600/25 to-navy-900/40", t:"text-white", sub:"workspace" },
+                      { k:"Generated", v: stats?.generated ?? projects.filter(p=>p.status==="generated").length, icon:"✅", c:"from-gold-500/20 to-navy-900/40", t:"text-gold-300", sub:"ready to run" },
+                      { k:"In Progress", v: stats?.in_progress ?? projects.filter(p=>["generating","modifying","created"].includes(p.status)).length, icon:"⚙️", c:"from-red-500/20 to-navy-900/40", t:"text-red-300", sub:"active pipelines" },
+                      { k:"Failed", v: stats?.failed ?? projects.filter(p=>p.status==="failed").length, icon:"⚠️", c:"from-red-700/20 to-black/30", t:"text-red-300", sub:"needs attention" },
+                      { k:"Pinned", v: stats?.pinned ?? projects.filter(p=>p.pinned).length, icon:"📌", c:"from-gold-500/15 to-navy-900/40", t:"text-gold-300", sub:"favorites" },
+                      { k:"Archived", v: stats?.archived ?? projects.filter(p=>p.archived).length, icon:"🗄️", c:"from-navy-800/80 to-black/30", t:"text-white/80", sub:"hidden" },
+                      { k:"Templates", v: 8, icon:"🧩", c:"from-gold-500/15 to-red-500/10", t:"text-gold-300", sub:"instant builds" },
+                      { k:"AI Agents", v: 12, icon:"🤖", c:"from-red-500/15 to-navy-900/40", t:"text-white", sub:"orchestrated" },
+                      { k:"Engine", v: (config?.llm_online ? "Online" : "Ready"), icon:"⚡", c:"from-gold-500/20 to-red-500/10", t:"text-gold-300", sub: config?.llm_provider || "heuristic" },
+                      { k:"Localhost", v: "8001", icon:"🌐", c:"from-red-500/20 to-gold-500/10", t:"text-white", sub:"local runtime" },
                     ].map((tile) => (
-                      <div key={tile.k} className={`group relative overflow-hidden rounded-xl border border-gold-500/10 bg-gradient-to-br ${tile.c} p-4 hover:border-red-500/40 transition-all duration-200 hover:-translate-y-0.5`}>
-                        <div className="absolute inset-0 opacity-0 group-hover:opacity-100 transition bg-[radial-gradient(circle_at_top,rgba(250,204,21,0.12),transparent_55%)]"></div>
-                        <div className="relative">
-                          <div className="flex items-center justify-between mb-2">
-                            <span className="text-lg">{tile.icon}</span>
-                            <span className="text-[10px] uppercase tracking-wide text-slate-300">{tile.k}</span>
+                        <div key={tile.k} className={`group relative overflow-hidden rounded-xl border border-gold-500/10 bg-gradient-to-br ${tile.c} p-4 hover:border-red-500/40 transition-all duration-200 hover:-translate-y-0.5`}>
+                          <div className="absolute inset-0 opacity-0 group-hover:opacity-100 transition bg-[radial-gradient(circle_at_top,rgba(250,204,21,0.12),transparent_55%)]"></div>
+                          <div className="relative">
+                            <div className="flex items-center justify-between mb-2"><span className="text-lg">{tile.icon}</span><span className="text-[10px] uppercase tracking-wide text-slate-300">{tile.k}</span></div>
+                            <div className={`text-2xl font-bold ${tile.t}`}>{tile.v}</div>
+                            <div className="text-[11px] text-slate-400 mt-1">{tile.sub}</div>
                           </div>
-                          <div className={`text-2xl font-bold ${tile.t}`}>{tile.v}</div>
                         </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              {/* OPS ROW */}
+              <div className="grid grid-cols-1 xl:grid-cols-3 gap-4">
+                <div className="glass-panel rounded-xl p-5 xl:col-span-1">
+                  <div className="flex items-center justify-between mb-4"><h3 className="text-sm font-semibold text-white uppercase tracking-wide">System Health</h3><span className="text-[11px] text-gold-300">live</span></div>
+                  {[
+                    { label: "API Server", value: config ? "Operational" : "Connecting", pct: config ? 100 : 35, color: "bg-gold-400" },
+                    { label: "AI Engine", value: config?.llm_online ? config.llm_provider : "Heuristic Ready", pct: 100, color: "bg-red-500" },
+                    { label: "Project Store", value: `${projects.length} projects`, pct: Math.min(100, projects.length * 8), color: "bg-gold-400" },
+                    { label: "Generated Success", value: `${stats?.generated ?? 0}/${stats?.total ?? projects.length}`, pct: (stats?.total||projects.length)?Math.round(((stats?.generated ?? projects.filter(p=>p.status==='generated').length)/(stats?.total||projects.length))*100):0, color: "bg-red-500" },
+                  ].map(row => (
+                    <div key={row.label} className="mb-4 last:mb-0">
+                      <div className="flex justify-between text-xs mb-1"><span className="text-slate-300">{row.label}</span><span className="text-white/80">{row.value}</span></div>
+                      <div className="h-2 rounded-full bg-black/30 overflow-hidden border border-gold-500/10"><div className={`h-full ${row.color}`} style={{width:`${row.pct}%`}}></div></div>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="glass-panel rounded-xl p-5 xl:col-span-1">
+                  <div className="flex items-center justify-between mb-4"><h3 className="text-sm font-semibold text-white uppercase tracking-wide">Activity Feed</h3><span className="text-[11px] text-slate-300">recent</span></div>
+                  <div className="space-y-3 max-h-[260px] overflow-auto pr-1">
+                    {[...projects].sort((a,b)=>(b.updated_at||b.created_at||0)-(a.updated_at||a.created_at||0)).slice(0,7).map(p => (
+                      <div key={p.id} className="flex gap-3 items-start border-b border-gold-500/10 pb-3 last:border-0 last:pb-0">
+                        <div className={`mt-1 w-2 h-2 rounded-full ${p.status==='generated'?'bg-gold-400':p.status==='failed'?'bg-red-500':'bg-red-400'}`}></div>
+                        <div className="min-w-0 flex-1">
+                          <div className="text-sm text-white truncate">{p.name}</div>
+                          <div className="text-xs text-slate-300 truncate">{p.status} · {p.app_type || 'Application'}</div>
+                        </div>
+                        <div className="text-[10px] text-slate-400 whitespace-nowrap">{new Date((p.updated_at||p.created_at||0)*1000).toLocaleDateString()}</div>
                       </div>
                     ))}
+                    {projects.length === 0 && <div className="text-sm text-slate-400">No activity yet.</div>}
+                  </div>
+                </div>
+
+                <div className="glass-panel rounded-xl p-5 xl:col-span-1">
+                  <div className="flex items-center justify-between mb-4"><h3 className="text-sm font-semibold text-white uppercase tracking-wide">Quick Actions</h3><span className="text-[11px] text-slate-300">control</span></div>
+                  <div className="grid grid-cols-2 gap-2">
+                    {[
+                      { label:"New Project", action:() => select(null) },
+                      { label:"Refresh Data", action:() => { refreshProjects(); api.stats().then(setStats).catch(()=>null); } },
+                      { label:"API Docs", action:() => window.open('/docs','_blank') },
+                      { label:"Templates", action:() => document.querySelector('textarea')?.scrollIntoView({behavior:'smooth',block:'center'}) },
+                      { label:"Filter Generated", action:() => setStatusFilter('generated') },
+                      { label:"Filter Failed", action:() => setStatusFilter('failed') },
+                      { label:"Show Archived", action:() => { setStatusFilter('archived'); setShowArchived(true); } },
+                      { label:"Clear Filters", action:() => { setQuery(''); setTagFilter(''); setStatusFilter('all'); setShowArchived(false); } },
+                    ].map(a => (
+                      <button key={a.label} onClick={a.action} className="text-left px-3 py-2 rounded-lg border border-gold-500/10 bg-navy-850/60 hover:bg-red-600/10 hover:border-red-500/30 text-xs text-white/80 hover:text-white transition">{a.label}</button>
+                    ))}
+                  </div>
+                  <div className="mt-4 p-3 rounded-lg bg-black/20 border border-gold-500/10">
+                    <div className="text-[11px] uppercase tracking-wide text-gold-300 mb-1">Runtime</div>
+                    <div className="text-sm text-white">Local: http://localhost:8001</div>
+                    <div className="text-xs text-slate-300 mt-1">Engine: {config?.llm_online ? `${config.llm_provider} AI` : 'Heuristic AI (ready)'}</div>
                   </div>
                 </div>
               </div>
@@ -400,18 +460,19 @@ export default function App() {
                     <span className="text-xs text-white/80">Click to open</span>
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
-                    {[...projects].sort((a,b)=>(b.created_at||0)-(a.created_at||0)).slice(0,9).map((p) => (
+                    {[...projects].sort((a,b)=>(b.updated_at||b.created_at||0)-(a.updated_at||a.created_at||0)).slice(0,9).map((p) => (
                       <button key={p.id} onClick={() => select(p.id)} className="text-left glass-panel glass-panel-hover rounded-xl p-4 group">
                         <div className="flex items-start justify-between gap-3">
                           <div className="min-w-0">
-                            <div className="text-sm font-semibold text-white truncate group-hover:text-white">{p.name}</div>
+                            <div className="text-sm font-semibold text-white truncate group-hover:text-white">{p.pinned ? "📌 " : ""}{p.name}</div>
                             <div className="text-xs text-white/80 truncate mt-0.5">{p.app_type || "Application"}</div>
                           </div>
                           <span className={`shrink-0 text-[10px] px-2 py-1 rounded-full ${p.status==="generated"?"bg-gold-500/15 text-gold-400":p.status==="failed"?"bg-red-500/15 text-red-400":"bg-red-500/15 text-gold-300"}`}>{p.status}</span>
                         </div>
                         <div className="text-xs text-white/80 mt-3 line-clamp-2">{p.requirement || "No requirement summary"}</div>
+                        <div className="flex flex-wrap gap-1 mt-2">{(p.tags||[]).slice(0,3).map(tg => <span key={tg} className="text-[10px] px-1.5 py-0.5 rounded bg-navy-800 text-gold-300">{tg}</span>)}</div>
                         <div className="mt-3 flex items-center justify-between text-[11px] text-white/80">
-                          <span>{p.created_at ? new Date(p.created_at * 1000).toLocaleString() : ""}</span>
+                          <span>{p.updated_at ? new Date((p.updated_at||p.created_at)*1000).toLocaleString() : ""}</span>
                           <span className="text-gold-300 opacity-0 group-hover:opacity-100 transition">Open →</span>
                         </div>
                       </button>
