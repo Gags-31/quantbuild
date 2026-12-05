@@ -7,6 +7,7 @@ tests and known issues consistent with each other.
 from __future__ import annotations
 
 import json
+import os
 import time
 import uuid
 from dataclasses import dataclass, field, asdict
@@ -73,10 +74,34 @@ class ProjectContext:
         self.root.mkdir(parents=True, exist_ok=True)
         self.updated_at = time.time()
         data = asdict(self)
-        # atomic write: never leave a partially-written project.json behind
+        payload = json.dumps(data, indent=2, default=str)
+        target = self.root / "project.json"
         tmp = self.root / "project.json.tmp"
-        tmp.write_text(json.dumps(data, indent=2, default=str), encoding="utf-8")
-        tmp.replace(self.root / "project.json")
+        tmp.write_text(payload, encoding="utf-8")
+        last_err: Exception | None = None
+        for attempt in range(6):
+            try:
+                os.replace(str(tmp), str(target))
+                return
+            except PermissionError as e:
+                last_err = e
+                time.sleep(0.1 * (attempt + 1))
+            except OSError as e:
+                last_err = e
+                time.sleep(0.1 * (attempt + 1))
+        # Fallback for Windows/OneDrive file locks: write directly.
+        try:
+            target.write_text(payload, encoding="utf-8")
+            try:
+                if tmp.exists():
+                    tmp.unlink()
+            except OSError:
+                pass
+            return
+        except Exception:
+            if last_err:
+                raise last_err
+            raise
 
     @classmethod
     def load(cls, project_id: str, *, _retries: int = 3) -> "ProjectContext | None":
